@@ -5,7 +5,8 @@
   "type": "module",
   "license": "MIT",
   "files": [
-    "src"
+    "src",
+    "config.schema.json"
   ],
   "repository": {
     "type": "git",
@@ -34,10 +35,14 @@
     ]
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*"
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
   },
   "peerDependenciesMeta": {
     "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "typebox": {
       "optional": true
     }
   }

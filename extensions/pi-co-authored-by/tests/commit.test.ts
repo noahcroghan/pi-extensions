@@ -16,7 +16,7 @@ const CO_AUTHOR = `Co-Authored-By: ${MODEL_NAME} <noreply@pi.dev>`;
 const OTHER_CO_AUTHOR = `Co-Authored-By: ${OTHER_MODEL_NAME} <noreply@pi.dev>`;
 const GENERATED_BY = `Generated-By: pi ${PI_VERSION}`;
 
-type RunOptions = { generatorName?: string; coAuthorEmail?: string };
+type RunOptions = { generatorName?: string; coAuthorEmail?: string; generatedBy?: boolean };
 
 type GitRepo = {
 	cwd: string;
@@ -415,6 +415,46 @@ git log -1 --format=%B
 			expect(output).toContain("custom trailer test");
 			expect(output).toContain("Co-Authored-By: Gemini Flash <hakase@ooooo.space>");
 			expect(output).toContain(`Generated-By: omp ${PI_VERSION}`);
+		});
+	});
+
+	it("writes only Co-Authored-By when generatedBy is disabled", () => {
+		withGitRepo((repo) => {
+			const output = repo.run(
+				`
+echo test > no-generated.txt
+git add no-generated.txt
+git commit -q -m 'no generated-by'
+git log -1 --format=%B
+`,
+				MODEL_NAME,
+				{ generatedBy: false },
+			);
+
+			expect(output).toContain("no generated-by");
+			expect(output).toContain(CO_AUTHOR);
+			expect(output).not.toContain("Generated-By");
+		});
+	});
+
+	it("ignores an inherited Generated-By value when generatedBy is disabled", () => {
+		withGitRepo((repo) => {
+			const env = { ...createIsolatedGitEnvironment(), PI_CO_AUTHORED_BY_GENERATED_BY: "Generated-By: stale" };
+			const output = repo.runFrom(
+				repo.cwd,
+				`
+echo test > inherited.txt
+git add inherited.txt
+git commit -q -m 'inherited env'
+git log -1 --format=%B
+`,
+				MODEL_NAME,
+				{ generatedBy: false },
+				env,
+			);
+
+			expect(output).toContain(CO_AUTHOR);
+			expect(output).not.toContain("Generated-By");
 		});
 	});
 

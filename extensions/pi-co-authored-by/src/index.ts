@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { CONFIG_DIR_NAME, getAgentDir, isToolCallEventType, VERSION } from "@earendil-works/pi-coding-agent";
 import {
@@ -5,7 +6,12 @@ import {
 	removeCommitHookDirectory,
 	wrapBashWithCommitHook,
 } from "./commit.ts";
-import { resolveCoAuthorEmail, resolveGeneratorName } from "./config.ts";
+import {
+	CONFIG_PATH_SEGMENTS,
+	loadConfig,
+	resolveCoAuthorEmail,
+	resolveGeneratorName,
+} from "./config.ts";
 import { isGitCommitCommand } from "./git-commit.ts";
 
 export default function (pi: ExtensionAPI) {
@@ -33,8 +39,18 @@ export default function (pi: ExtensionAPI) {
 		const model = ctx.model;
 		const modelName = model ? (model.name || `${model.provider}/${model.id}`) : "unknown";
 
+		// 每次 commit 现读配置：文件很小，改配置无需 /reload
+		const agentDir = getAgentDir();
+		const config = loadConfig(
+			join(agentDir, ...CONFIG_PATH_SEGMENTS),
+			ctx.cwd ? join(ctx.cwd, CONFIG_DIR_NAME, ...CONFIG_PATH_SEGMENTS) : undefined,
+		);
 		const generatorName = resolveGeneratorName(CONFIG_DIR_NAME);
-		const coAuthorEmail = resolveCoAuthorEmail(CONFIG_DIR_NAME, getAgentDir());
+		const coAuthorEmail = resolveCoAuthorEmail(
+			CONFIG_DIR_NAME,
+			agentDir,
+			config.vendorCoAuthor ? model : undefined,
+		);
 
 		event.input.command = wrapBashWithCommitHook(
 			event.input.command,
@@ -44,6 +60,7 @@ export default function (pi: ExtensionAPI) {
 			{
 				generatorName,
 				coAuthorEmail,
+				generatedBy: config.generatedBy,
 			},
 		);
 	});

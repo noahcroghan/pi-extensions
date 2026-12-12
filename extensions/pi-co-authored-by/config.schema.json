@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/shelken/pi-extensions/main/extensions/pi-co-authored-by/config.schema.json",
+  "title": "pi-co-authored-by config",
+  "description": "{pi-agent-dir}/extensions/pi-co-authored-by/config.json（全局）与 <repo>/.pi/extensions/pi-co-authored-by/config.json（项目，覆盖全局）",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "generatedBy": {
+      "type": "boolean",
+      "default": true,
+      "description": "是否写 `Generated-By: pi <version>` trailer"
+    },
+    "vendorCoAuthor": {
+      "type": "boolean",
+      "default": false,
+      "description": "Claude 模型用 noreply@anthropic.com（GitHub @claude），OpenAI 模型用 noreply@openai.com（GitHub @codex）；其他模型照旧"
+    }
+  },
+  "additionalProperties": false
+}

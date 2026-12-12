@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -53,6 +53,47 @@ describe("pi-co-authored-by extension", () => {
     expect(toolCallEvent.input.command).toContain("Co-Authored-By: TestBot");
 
     await handlers.session_shutdown?.();
+  });
+
+  it("applies global and project config.json (vendor email, no Generated-By)", async () => {
+    const agentDir = mkdtempSync(join(tmpdir(), "pi-co-authored-by-agent-"));
+    const projectDir = mkdtempSync(join(tmpdir(), "pi-co-authored-by-project-"));
+    const writeConfig = (base: string, value: Record<string, boolean>) => {
+      const dir = join(base, "extensions", "pi-co-authored-by");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "config.json"), JSON.stringify(value));
+    };
+    writeConfig(agentDir, { vendorCoAuthor: true, generatedBy: true });
+    writeConfig(join(projectDir, ".pi"), { generatedBy: false });
+    vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+    vi.stubEnv("PI_CO_AUTHORED_BY_EMAIL", "");
+    vi.stubEnv("CO_AUTHORED_BY_EMAIL", "");
+
+    const handlers: Record<string, Function> = {};
+    const pi = asApi({
+      on: vi.fn((event: string, handler: Function) => {
+        handlers[event] = handler;
+      }),
+    });
+    coAuthoredBy(pi);
+    await handlers.session_start?.();
+
+    try {
+      const toolCallEvent = { toolName: "bash", input: { command: "git commit -m 'x'" } };
+      const ctx = {
+        model: { name: "Claude Opus 5.5", provider: "anthropic", id: "claude-opus-5-5" },
+        cwd: projectDir,
+      };
+      await handlers.tool_call?.(toolCallEvent, ctx);
+
+      expect(toolCallEvent.input.command).toContain("Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>");
+      expect(toolCallEvent.input.command).toContain("PI_CO_AUTHORED_BY_GENERATED_BY='' ");
+    } finally {
+      await handlers.session_shutdown?.();
+      vi.unstubAllEnvs();
+      rmSync(agentDir, { recursive: true, force: true });
+      rmSync(projectDir, { recursive: true, force: true });
+    }
   });
 
   // mise 会把环境透传给子进程，runner 注入的 GIT_CONFIG_* 因此对 `mise exec -- git commit` 同样生效

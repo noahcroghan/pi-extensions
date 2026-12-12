@@ -3,9 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	ANTHROPIC_CO_AUTHOR_EMAIL,
 	DEFAULT_CO_AUTHOR_EMAIL,
+	DEFAULT_CONFIG,
+	loadConfig,
+	OPENAI_CO_AUTHOR_EMAIL,
 	resolveCoAuthorEmail,
 	resolveGeneratorName,
+	resolveVendorEmail,
 } from "../src/config.ts";
 
 let tempAgentDir: string;
@@ -63,5 +68,85 @@ describe("resolveCoAuthorEmail", () => {
 		expect(resolveCoAuthorEmail("unknown-host", tempAgentDir)).toBe(DEFAULT_CO_AUTHOR_EMAIL);
 		expect(resolveCoAuthorEmail(".omp", tempAgentDir)).toBe(DEFAULT_CO_AUTHOR_EMAIL);
 		expect(resolveCoAuthorEmail(".pi", tempAgentDir)).toBe(DEFAULT_CO_AUTHOR_EMAIL);
+	});
+
+	it("uses the vendor email for a recognised model over the config file", () => {
+		writeConfig("settings.json", "file@example.com");
+		const claude = { provider: "anthropic", id: "claude-opus-5-5" };
+		expect(resolveCoAuthorEmail(".pi", tempAgentDir, claude)).toBe(ANTHROPIC_CO_AUTHOR_EMAIL);
+	});
+
+	it("keeps the environment variable above the vendor email", () => {
+		process.env.PI_CO_AUTHORED_BY_EMAIL = "env@example.com";
+		const claude = { provider: "anthropic", id: "claude-opus-5-5" };
+		expect(resolveCoAuthorEmail(".pi", tempAgentDir, claude)).toBe("env@example.com");
+	});
+
+	it("falls back to the config file for an unrecognised vendor model", () => {
+		writeConfig("settings.json", "file@example.com");
+		const other = { provider: "google", id: "gemini-3-pro" };
+		expect(resolveCoAuthorEmail(".pi", tempAgentDir, other)).toBe("file@example.com");
+	});
+});
+
+describe("resolveVendorEmail", () => {
+	it.each([
+		["anthropic", "claude-opus-5-5"],
+		["anthropic", "claude-fable-5-2"],
+		["amazon-bedrock", "us.anthropic.claude-sonnet-4-5-20250929-v1:0"],
+		["openrouter", "anthropic/claude-haiku-4.5"],
+		["github-copilot", "claude-sonnet-4.5"],
+	])("maps %s/%s to Anthropic", (provider, id) => {
+		expect(resolveVendorEmail({ provider, id })).toBe(ANTHROPIC_CO_AUTHOR_EMAIL);
+	});
+
+	it.each([
+		["openai", "gpt-6.2-sol"],
+		["openai-codex", "gpt-5.3-codex"],
+		["azure-openai-responses", "gpt-6.2-sol"],
+		["github-copilot", "gpt-6.2-sol"],
+		["openrouter", "openai/o4-mini"],
+	])("maps %s/%s to OpenAI", (provider, id) => {
+		expect(resolveVendorEmail({ provider, id })).toBe(OPENAI_CO_AUTHOR_EMAIL);
+	});
+
+	it.each([
+		["google", "gemini-3-pro"],
+		["groq", "openai/gpt-oss-120b"],
+		["openrouter", "deepseek/deepseek-v4"],
+	])("leaves %s/%s unmapped", (provider, id) => {
+		expect(resolveVendorEmail({ provider, id })).toBeUndefined();
+	});
+
+	it("returns undefined without a model", () => {
+		expect(resolveVendorEmail(undefined)).toBeUndefined();
+	});
+});
+
+describe("loadConfig", () => {
+	function writeRaw(name: string, text: string): string {
+		const path = join(tempAgentDir, name);
+		writeFileSync(path, text);
+		return path;
+	}
+
+	function writeJson(name: string, value: Record<string, string | boolean>): string {
+		return writeRaw(name, JSON.stringify(value));
+	}
+
+	it("returns defaults when no file exists", () => {
+		expect(loadConfig(join(tempAgentDir, "missing.json"))).toEqual(DEFAULT_CONFIG);
+	});
+
+	it("lets the project layer override the global layer field by field", () => {
+		const global = writeJson("global.json", { generatedBy: false, vendorCoAuthor: true });
+		const project = writeJson("project.json", { generatedBy: true });
+		expect(loadConfig(global, project)).toEqual({ generatedBy: true, vendorCoAuthor: true });
+	});
+
+	it("ignores malformed files and wrongly typed fields", () => {
+		const global = writeJson("global.json", { $schema: "./x.json", generatedBy: "no", vendorCoAuthor: true });
+		const project = writeRaw("project.json", "{ not json");
+		expect(loadConfig(global, project)).toEqual({ generatedBy: true, vendorCoAuthor: true });
 	});
 });

@@ -69,12 +69,16 @@ export function wrapBashWithCommitHook(
 	options?: {
 		generatorName?: string;
 		coAuthorEmail?: string;
+		/** false 时不写 Generated-By；默认 true。 */
+		generatedBy?: boolean;
 	},
 ): string {
 	const generatorName = options?.generatorName || "pi";
 	const email = options?.coAuthorEmail || "noreply@pi.dev";
 	const coAuthor = `${CO_AUTHOR_NAME}: ${modelName} <${email}>`;
-	const generatedBy = `${GENERATED_BY_NAME}: ${generatorName} ${piVersion}`;
+	// 关闭时显式置空，而不是省略：避免从外层环境继承到旧值
+	const generatedBy =
+		options?.generatedBy === false ? "" : `${GENERATED_BY_NAME}: ${generatorName} ${piVersion}`;
 	const runPath = join(hooksDir, "run");
 
 	return [
@@ -122,18 +126,26 @@ function buildDispatcherScript(): string {
 # PI_CO_AUTHORED_BY_DISPATCHER
 name="\${0##*/}"
 
-# 只有 prepare-commit-msg 负责写 trailer
+# 只有 prepare-commit-msg 负责写 trailer；Generated-By 为空时只写 Co-Authored-By
 if [ "$name" = "prepare-commit-msg" ] &&
-  [ -n "\${PI_CO_AUTHORED_BY_CO_AUTHOR:-}" ] &&
-  [ -n "\${PI_CO_AUTHORED_BY_GENERATED_BY:-}" ]; then
-  command git \\
-    -c trailer.co-authored-by.ifExists=addIfDifferent \\
-    -c trailer.generated-by.ifExists=replace \\
-    interpret-trailers \\
-    --in-place \\
-    --trailer "$PI_CO_AUTHORED_BY_CO_AUTHOR" \\
-    --trailer "$PI_CO_AUTHORED_BY_GENERATED_BY" \\
-    "$1"
+  [ -n "\${PI_CO_AUTHORED_BY_CO_AUTHOR:-}" ]; then
+  if [ -n "\${PI_CO_AUTHORED_BY_GENERATED_BY:-}" ]; then
+    command git \\
+      -c trailer.co-authored-by.ifExists=addIfDifferent \\
+      -c trailer.generated-by.ifExists=replace \\
+      interpret-trailers \\
+      --in-place \\
+      --trailer "$PI_CO_AUTHORED_BY_CO_AUTHOR" \\
+      --trailer "$PI_CO_AUTHORED_BY_GENERATED_BY" \\
+      "$1"
+  else
+    command git \\
+      -c trailer.co-authored-by.ifExists=addIfDifferent \\
+      interpret-trailers \\
+      --in-place \\
+      --trailer "$PI_CO_AUTHORED_BY_CO_AUTHOR" \\
+      "$1"
+  fi
 fi
 
 # 把指向插件临时目录的 core.hooksPath 槽位改成无害的 key：保持顺序与计数、其它条目不动，
