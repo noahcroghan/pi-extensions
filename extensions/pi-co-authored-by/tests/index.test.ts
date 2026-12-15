@@ -88,6 +88,15 @@ describe("pi-co-authored-by extension", () => {
 
       expect(toolCallEvent.input.command).toContain("Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>");
       expect(toolCallEvent.input.command).toContain("PI_CO_AUTHORED_BY_GENERATED_BY='' ");
+
+      const geminiEvent = { toolName: "bash", input: { command: "git commit -m 'y'" } };
+      await handlers.tool_call?.(geminiEvent, {
+        model: { name: "Gemini 4 Neon", provider: "google", id: "gemini-4-neon" },
+        cwd: projectDir,
+      });
+      expect(geminiEvent.input.command).toContain(
+        "Co-Authored-By: Gemini 4 Neon <200291788+gemini-code-assist@users.noreply.github.com>",
+      );
     } finally {
       await handlers.session_shutdown?.();
       vi.unstubAllEnvs();

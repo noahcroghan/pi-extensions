@@ -16,7 +16,7 @@
     "vendorCoAuthor": {
       "type": "boolean",
       "default": false,
-      "description": "Claude 模型用 noreply@anthropic.com（GitHub @claude），OpenAI 模型用 noreply@openai.com（GitHub @codex）；其他模型照旧"
+      "description": "Claude 模型用 noreply@anthropic.com（GitHub @claude），OpenAI 模型用 noreply@openai.com（GitHub @codex），Gemini 模型用 200291788+gemini-code-assist@users.noreply.github.com（GitHub @gemini-code-assist）；其他模型照旧"
     }
   },
   "additionalProperties": false

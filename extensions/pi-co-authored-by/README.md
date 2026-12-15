@@ -17,7 +17,7 @@ Generated-By: pi <version>
 - 只处理直接执行的 `git commit`；`printf`、`git status`、脚本内 commit 等一律不改
 - 识别 `env`、`sudo`、`timeout`、`rtk` 等透明前缀，以及 `mise exec`/`mise x` 的 `--` 之后的命令；没有 `--` 的 `mise exec git commit` 里 git 是工具名，不算
 - 模型名取当前 session；没有则 `unknown`
-- 可选：Claude / OpenAI 模型用厂商 noreply 邮箱，GitHub 上显示为 @claude / @codex 共同作者
+- 可选：Claude / OpenAI / Gemini 模型用厂商 noreply 邮箱，GitHub 上显示为 @claude / @codex / @gemini-code-assist 共同作者
 - 可选：关闭 `Generated-By` trailer
 - 与仓库已有 hook 兼容：先写 trailer，再转发执行原 hook（`pre-commit`、`commit-msg`、`pre-push` 等都会照常运行）
 
@@ -59,9 +59,10 @@ pi install npm:@shelken/pi-co-authored-by
 |---|---|---|
 | Claude（provider `anthropic`，或 id 含 `claude`，覆盖 Bedrock / OpenRouter / Copilot） | `noreply@anthropic.com` | @claude，与 Claude Code 一致 |
 | OpenAI（provider `openai` / `openai-codex` / `azure-openai-responses`，或 id 以 `gpt-` / `o<n>` / `codex` 开头；`gpt-oss` 除外） | `noreply@openai.com` | @codex，与 Codex CLI 一致 |
+| Gemini（provider `google` / `google-vertex` / `google-gemini-cli` / `google-antigravity`，或 id 含 `gemini`；`gemma` 除外） | `200291788+gemini-code-assist@users.noreply.github.com` | @gemini-code-assist |
 | 其他 | 走下面的邮箱规则 | — |
 
-例：`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`。名字仍取模型名；GitHub 只按邮箱关联账号。
+例：`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`、`Co-Authored-By: Gemini 4 Neon <200291788+gemini-code-assist@users.noreply.github.com>`。名字仍取模型名；GitHub 只按邮箱关联账号。
 
 邮箱优先级：环境变量 `PI_CO_AUTHORED_BY_EMAIL` / `CO_AUTHORED_BY_EMAIL` > 厂商邮箱（开启且识别成功）> 宿主配置文件里的 `coAuthor.email` > `noreply@pi.dev`。
 

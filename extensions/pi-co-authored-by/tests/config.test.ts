@@ -6,6 +6,7 @@ import {
 	ANTHROPIC_CO_AUTHOR_EMAIL,
 	DEFAULT_CO_AUTHOR_EMAIL,
 	DEFAULT_CONFIG,
+	GEMINI_CO_AUTHOR_EMAIL,
 	loadConfig,
 	OPENAI_CO_AUTHOR_EMAIL,
 	resolveCoAuthorEmail,
@@ -84,7 +85,7 @@ describe("resolveCoAuthorEmail", () => {
 
 	it("falls back to the config file for an unrecognised vendor model", () => {
 		writeConfig("settings.json", "file@example.com");
-		const other = { provider: "google", id: "gemini-3-pro" };
+		const other = { provider: "deepseek", id: "deepseek-v4" };
 		expect(resolveCoAuthorEmail(".pi", tempAgentDir, other)).toBe("file@example.com");
 	});
 });
@@ -111,7 +112,20 @@ describe("resolveVendorEmail", () => {
 	});
 
 	it.each([
-		["google", "gemini-3-pro"],
+		["google", "gemini-4-neon"],
+		["google", "deep-research-preview-04-2026"],
+		["google-vertex", "gemini-3.1-pro-preview"],
+		["google-gemini-cli", "gemini-3-flash"],
+		["opencode", "gemini-3.5-flash"],
+		["openrouter", "google/gemini-3.1-pro-preview"],
+		["github-copilot", "gemini-3-pro-preview"],
+	])("maps %s/%s to Gemini", (provider, id) => {
+		expect(resolveVendorEmail({ provider, id })).toBe(GEMINI_CO_AUTHOR_EMAIL);
+	});
+
+	it.each([
+		["google", "gemma-4-31b-it"],
+		["amazon-bedrock", "google.gemma-4-26b-a4b"],
 		["groq", "openai/gpt-oss-120b"],
 		["openrouter", "deepseek/deepseek-v4"],
 	])("leaves %s/%s unmapped", (provider, id) => {

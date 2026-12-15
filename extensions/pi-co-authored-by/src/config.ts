@@ -9,6 +9,8 @@ export const DEFAULT_CO_AUTHOR_EMAIL = "noreply@pi.dev";
 export const ANTHROPIC_CO_AUTHOR_EMAIL = "noreply@anthropic.com";
 /** OpenAI 官方 noreply 地址：GitHub 关联到 @codex，与 Codex CLI 默认一致。 */
 export const OPENAI_CO_AUTHOR_EMAIL = "noreply@openai.com";
+/** Gemini Code Assist 机器人的 GitHub noreply 地址：GitHub 关联到 @gemini-code-assist。 */
+export const GEMINI_CO_AUTHOR_EMAIL = "200291788+gemini-code-assist@users.noreply.github.com";
 
 /** 插件配置文件相对 agent 目录（全局）或 `<cwd>/.pi`（项目）的路径。 */
 export const CONFIG_PATH_SEGMENTS = ["extensions", "pi-co-authored-by", "config.json"] as const;
@@ -16,7 +18,7 @@ export const CONFIG_PATH_SEGMENTS = ["extensions", "pi-co-authored-by", "config.
 export type CoAuthoredByConfig = {
 	/** 是否写 `Generated-By: pi <version>` trailer。 */
 	generatedBy: boolean;
-	/** 识别出 Claude / OpenAI 模型时，Co-Authored-By 用厂商 noreply 邮箱。 */
+	/** 识别出 Claude / OpenAI / Gemini 模型时，Co-Authored-By 用厂商 noreply 邮箱。 */
 	vendorCoAuthor: boolean;
 };
 
@@ -73,11 +75,12 @@ export function loadConfig(globalPath: string | undefined, projectPath?: string)
 }
 
 const OPENAI_PROVIDERS = new Set(["openai", "openai-codex", "azure-openai-responses"]);
+const GOOGLE_PROVIDERS = new Set(["google", "google-vertex", "google-gemini-cli", "google-antigravity"]);
 
 /**
  * 按模型识别厂商 noreply 邮箱；识别不了返回 undefined。
  * 先看 id（覆盖 Bedrock、OpenRouter、Copilot 等转售渠道），再看 provider。
- * gpt-oss 是开源权重、常由第三方托管，不算 Codex。
+ * gpt-oss / gemma 是开源权重、常由第三方托管，不算 Codex / Gemini。
  */
 export function resolveVendorEmail(model: ModelIdentity | undefined): string | undefined {
 	if (!model) return undefined;
@@ -91,6 +94,10 @@ export function resolveVendorEmail(model: ModelIdentity | undefined): string | u
 	if (name.startsWith("gpt-oss")) return undefined;
 	if (/^(gpt-|o[0-9]|codex|chatgpt)/.test(name) || OPENAI_PROVIDERS.has(provider)) {
 		return OPENAI_CO_AUTHOR_EMAIL;
+	}
+	if (/(^|[^a-z])gemma([^a-z]|$)/.test(id)) return undefined;
+	if (/(^|[^a-z])gemini([^a-z]|$)/.test(id) || GOOGLE_PROVIDERS.has(provider)) {
+		return GEMINI_CO_AUTHOR_EMAIL;
 	}
 	return undefined;
 }
